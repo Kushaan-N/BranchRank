@@ -175,12 +175,15 @@ def stage4(cfg, paths, log):
     M = load_all(cfg, paths)
     fl = floors(M, float(ev["denominator_floor_percentile"]))
     ref = next(iter(M.values()))
-    frac = float((ref["den_all"] > fl["all"]).mean())
-    check(frac >= float(ev["min_pairs_differ_fraction"]), f"{frac:.3f} of pairs have true outcomes above the floor", log)
+    # (the spec's "90% of pairs above the 5th-percentile floor" holds by construction; replaced 2026-12-02 by a check
+    # that the object-grounded metric has pairs to work with)
+    frac = float((ref["obj_moved"] > 0.5).any(1).mean())
+    check(frac >= float(ev["min_states_with_contact_pair"]),
+          f"{frac:.3f} of start states have at least one contact pair (need {ev['min_states_with_contact_pair']})", log)
     sc = shuffle_check(M, cfg, fl)
     lower = [k for k, v in sc.items() if v["lower"]]
     log.append({"ok": True, "check": "shuffled-action direction agreement per model", "detail": sc})
-    check(len(lower) >= 1, f"shuffling actions lowers direction agreement for {len(lower)}/{len(sc)} models", log)
+    check(len(lower) >= 1, f"shuffling actions significantly lowers direction agreement for {len(lower)}/{len(sc)} models", log)
 
 
 def main() -> None:
