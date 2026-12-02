@@ -64,6 +64,7 @@ collect:
   roundtrip_min_agree: 9         # spec: success verdict agrees on >= 9 of 10
   replay_check_fraction: 0.05    # spec: 5% sample for the rows -> final obj_state check
   replay_check_tol_m: 1.0e-6     # impl: PhysX CPU is deterministic, so the tolerance is tight
+  val_random_episodes_per_scene: 1  # impl: Stage 3 validation set = val-scene oracles + this many random walks per val scene
 
 model:
   encoder: dinov2_vits14
