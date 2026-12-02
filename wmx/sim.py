@@ -169,11 +169,12 @@ class Sim:
     def camera_calibration(self) -> dict:
         """intrinsic_cv (3x3) and extrinsic_cv (3x4, world -> camera, OpenCV) of the configured camera."""
         self.env._update_render(); self.env.cameras.update_picture()
-        c = self.env.cameras.get_config()[self.cfg["session"]["camera"]]
+        cam = self.cfg["session"]["camera"]
+        c = self.env.cameras.get_config()[cam]
+        native = self.s.render_frame(cam).shape[:2] if self.render else (0, 0)   # intrinsics refer to this size
         return {"intrinsic_cv": np.asarray(c["intrinsic_cv"], dtype=np.float64).tolist(),
                 "extrinsic_cv": np.asarray(c["extrinsic_cv"], dtype=np.float64).tolist(),
-                "native_hw": [int(self.env.cameras.get_config()[self.cfg["session"]["camera"]].get("h", 0) or 0),
-                              int(self.env.cameras.get_config()[self.cfg["session"]["camera"]].get("w", 0) or 0)]}
+                "native_hw": [int(native[0]), int(native[1])]}
 
     # ------------------------------------------------------------------ stepping
     def step_row(self, row: np.ndarray | None) -> None:
