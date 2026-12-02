@@ -13,6 +13,7 @@ Per scene folder data/scenes/<seed>/: instance.json, oracle.npz (actions (T, 34)
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import shutil
 
@@ -139,9 +140,23 @@ def cmd_variation(a, cfg, paths):
     print(json.dumps(rep, indent=1))
 
 
-def nearest_explore(paths: Paths, split: dict, seed: int) -> tuple[int, float]:
+def matched_distance(A: np.ndarray, B: np.ndarray, names: list[str], groups: list[list[str]]) -> float:
+    """Summed object-position distance, minimised over permutations within each group of interchangeable objects
+    (the oracle treats the three bottles alike, so bottle i in one scene need not play bottle i's role in another)."""
+    idx = {n: i for i, n in enumerate(names)}
+    grouped = [[idx[n] for n in g] for g in groups]
+    rest = [i for i in range(len(names)) if not any(i in g for g in grouped)]
+    total = float(np.linalg.norm(A[rest] - B[rest], axis=-1).sum())
+    for g in grouped:
+        total += min(float(np.linalg.norm(A[g] - B[list(p)], axis=-1).sum()) for p in itertools.permutations(g))
+    return total
+
+
+def nearest_explore(cfg: dict, paths: Paths, split: dict, seed: int) -> tuple[int, float]:
+    names = read_json(paths.scene_dir(seed) / "init_objects.json")["objects"]
+    groups = cfg["scenes"].get("interchangeable") or []
     tgt = init_positions(paths, seed)
-    d = {s: float(np.linalg.norm(init_positions(paths, s) - tgt, axis=-1).sum()) for s in split["explore"]}
+    d = {s: matched_distance(init_positions(paths, s), tgt, names, groups) for s in split["explore"]}
     best = min(d, key=d.get)
     return best, d[best]
 
@@ -154,7 +169,7 @@ def cmd_replay_control(a, cfg, paths):
     sim = Sim(cfg, paths, cfg["task"], instance=paths.scene_dir(tests[0]) / "instance.json")
     out = []
     for s in tests:
-        src, dist = nearest_explore(paths, split, s)
+        src, dist = nearest_explore(cfg, paths, split, s)
         rows = np.load(paths.scene_dir(src) / "oracle.npz")["actions"]
         sim.load(s, read_json(paths.scene_dir(s) / "instance.json")["state_sha"])
         st = sim.replay_status(rows)
