@@ -48,11 +48,11 @@ Each stage ends with its validator. Stop at the first failure (spec rule 2).
 
 | Stage | Commands | Validator |
 |---|---|---|
-| 0 | download `index/robotwin-2.json` from `MLL-Lab/embodied-exam-runs`; `python -m wmx.stage0 pick-task --index robotwin-2.json`; `sbatch scripts/sim.sbatch wmx.stage0 record-gpu`; `sbatch scripts/sim.sbatch wmx.stage0 smoke` | `validate 0` |
+| 0 | task is fixed (`put_bottles_dustbin`); `sbatch scripts/sim.sbatch wmx.stage0 record-gpu`; `sbatch scripts/sim.sbatch wmx.stage0 smoke --task put_bottles_dustbin` | `validate 0` |
 | 1 | `sbatch --array=0-7%4 scripts/sim.sbatch wmx.scenes make --seeds 0:80 --shard %a --n-shards %n`; `... wmx.scenes official`; `wmx.scenes split`; `wmx.scenes variation`; `... wmx.scenes replay-control` | `validate 1` (gate: replay control at most 2 of 11) |
 | 2 | commit the pre-registration; `wmx.collect agent-prepare --seeds explore@0:3`; `bash scripts/agent_runs.sh 3`; `agent-ingest`; `cost-report` (**review the cost**); the remaining 37 runs; `budget`; `joint-range`; `random`; `noise`; `oracle`; `oracle-extra` as needed; `val`; `trim --source` x4; `wmx.convert --source` x5 (`val` too) | `validate 2 --sim` |
 | 3 | encode features (`wmx.model.encoder --source` x5); set `model.grad_steps`; `wmx.model.train norm-stats`; `sbatch scripts/train.sbatch` | `validate 3` |
-| 4 | `wmx.evalset random-episodes`; `plan`; `branches` (array); `wmx.model.encoder --eval`; `sbatch scripts/metrics.sbatch`; `wmx.report` | `validate 4` |
+| 4 | `wmx.evalset plan` (needs the converted `val` episodes); `branches` (array); `wmx.model.encoder --eval`; `sbatch scripts/metrics.sbatch`; `wmx.report` | `validate 4` |
 
 Unit tests for the pure math: `scripts/wmx_exec.sh pytest -q tests`.
 
@@ -78,18 +78,21 @@ These are fixed in `configs/pilot.yaml` before any data exists. List them as dev
    against LatentShift before Stage 3.
 8. **Stage 3 validation set** = the val scenes' oracle trajectories plus one random walk per val scene. It is used for
    monitoring only, with no early stopping.
-9. **Object patch mask** = each object's centre projected through the head-camera calibration, with a 5 cm footprint
-   radius. Check it once by overlaying it on frames: the camera config's native resolution is read defensively.
+9. **Object patch mask** = each bottle's centre projected through the head-camera calibration, with a 5 cm footprint
+   radius, on contact pairs only. The intrinsics are scaled from the camera's native render size. Check the mask once by
+   overlaying it on a few frames.
 10. **Denominator floor.** One floor per variant (all patches and object-grounded), computed from the true outcomes, so
     it is identical for every model.
 
-## Known issues with the current spec (need a decision)
+## Resolved spec issues (2026-12-02)
 
-See the summary in the PR/issue thread. In short:
-- The pick-task rule selects nothing (Opus 5.5 passes all three core tasks in both settings, one run each). It also
-  cannot widen, because `claude_code-opus_5_5-high` has runs on the core tasks only.
-- The Stage 4 check "90% of pairs above the floor" is always true when the floor is the 5th percentile.
-- The shuffled-action check is coded as "at least one model". A model that ignores actions (a possible H0 outcome)
-  would otherwise fail validation.
-- `R` above 1 counts as "more influence" in the decision rule.
-- Half the start states come from random walks, which favours the `random` model even on continuation pairs.
+Recorded in the change log of `docs/03_PREREGISTRATION.md`:
+- The pick rule selected no task, so the task is fixed to `put_bottles_dustbin`.
+- Object-grounded metrics use contact pairs only, instead of a 5th-percentile floor.
+- Evaluation start states come only from val-scene oracle trajectories (100 in contact windows, 100 uniform). None come
+  from random walks, which favoured the `random` model.
+- The Stage 4 coverage check is "at least 25% of states have a contact pair" (the 90% floor check held by
+  construction). The shuffled-action check needs a significant drop for at least one model.
+- Replay-control matching is invariant to bottle permutations.
+- |log R| and contact-pair direction agreement are pre-registered secondaries, so an R above 1 cannot pass silently as
+  better action-following.
