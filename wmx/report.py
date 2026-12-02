@@ -2,7 +2,7 @@
 
     python -m wmx.report        # reads data/eval/metrics/*.npz, writes results/pilot.json and results/pilot.md
 
-Decision rule: per start state, each model's object-grounded ratio (median over that state's pairs above the floor);
+Decision rule: per start state, each model's object-grounded ratio (median over that state's contact pairs);
 mean over the 3 seeds of a dataset; per-state difference random - agent; 10,000 bootstrap resamples of the states for
 a 95% interval on the mean difference. Run on all pairs and on noisy-continuation pairs; if all-pairs says
 "supported" but continuation pairs do not, the verdict is inconclusive. Secondary: agent_noise - agent.
@@ -33,22 +33,26 @@ def load_all(cfg, paths) -> dict:
 
 
 def floors(M: dict, pct: float) -> dict:
-    """One floor per variant, from the true outcomes only (identical in every model's file)."""
+    """Retention thresholds, from the true outcomes only (identical in every model's file). All-patch pairs: the
+    pct-th percentile of the true distances. Object-grounded pairs: no percentile floor; a pair is kept only if it is a
+    contact pair (some object ends > eval.obj_moved_tol_m apart between the two branches, see per_state)."""
     ref = next(iter(M.values()))
     for v in M.values():
         assert np.allclose(v["den_all"], ref["den_all"], equal_nan=True), "true denominators differ between files"
-    og = ref["den_og"][np.isfinite(ref["den_og"])]
-    return {"all": float(np.percentile(ref["den_all"], pct)), "og": float(np.percentile(og, pct)) if og.size else np.nan}
+        assert np.array_equal(v["obj_moved"], ref["obj_moved"]), "contact pairs differ between files"
+    return {"all": float(np.percentile(ref["den_all"], pct)), "og": 0.0}
 
 
 def per_state(m: dict, variant: str, floor: float, subset: str, stat: str = "ratio") -> np.ndarray:
     """(n_states,) median over retained pairs; NaN if a state keeps none."""
     num, den = m[f"num_{variant}"], m[f"den_{variant}"]
     keep = np.isfinite(den) & (den > floor)
+    if variant == "og":
+        keep &= m["obj_moved"] > 0.5                 # contact pairs only
     if subset == "continuation":
         keep &= m["pair_kind"] == "continuation"
-    elif subset == "oracle_start":
-        keep &= (m["start_kind"] == "oracle")[:, None]
+    elif subset == "contact_start":
+        keep &= (m["start_kind"] == "oracle_contact")[:, None]
     if stat == "ratio":
         val = num / np.where(keep, den, np.nan)
     elif stat == "abslog":
@@ -134,15 +138,18 @@ def main() -> None:
     ref = next(iter(M.values()))
     diag = {"floors": fl,
             "frac_pairs_above_floor_all": float((ref["den_all"] > fl["all"]).mean()),
-            "frac_pairs_above_floor_og": float(np.nanmean(ref["den_og"] > fl["og"])),
-            "frac_pairs_objects_moved_differently": float(ref["obj_moved"].mean()),
+            "frac_pairs_contact": float(ref["obj_moved"].mean()),
+            "frac_states_with_contact_pair": float((ref["obj_moved"] > 0.5).any(1).mean()),
+            "frac_states_with_contact_continuation_pair": float(((ref["obj_moved"] > 0.5) & (ref["pair_kind"] == "continuation")).any(1).mean()),
+            "frac_contact_pairs_by_start_kind": {k: float(ref["obj_moved"][ref["start_kind"] == k].mean())
+                                                 for k in np.unique(ref["start_kind"])},
             "frac_pairs_empty_object_mask": float(np.isnan(ref["den_og"]).mean()),
             "mean_object_mask_fraction": float(np.nanmean(ref["mask_frac"]))}
     h0 = decision(M, cfg, fl, "random", "agent")
     sec = decision(M, cfg, fl, "agent_noise", "agent")
     expl = {"note": "NOT pre-registered",
             "h0_abs_log_ratio_agent_minus_random": decision(M, cfg, fl, "agent", "random", stat="abslog"),
-            "h0_oracle_start_states_only": decision(M, cfg, fl, "random", "agent", subsets=("oracle_start",)),
+            "h0_contact_window_start_states_only": decision(M, cfg, fl, "random", "agent", subsets=("contact_start",)),
             "h0_all_patches": decision(M, cfg, fl, "random", "agent", variant="all")}
     rep = {**base_meta(cfg), "H0": h0, "secondary_agent_noise_vs_agent": sec, "table": table(M, cfg, fl),
            "shuffle_check": shuffle_check(M, cfg, fl), "diagnostics": diag, "exploratory": expl}
