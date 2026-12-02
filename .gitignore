@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Large artifacts live on scratch (see README); only small records are tracked.
+data/episodes/
+data/eval/
+data/scenes/*/oracle.npz
+data/scenes/*/*.mp4
+runs/
+jobs/
+logs/
+*.sif
+*.npz
+*.npy
+*.pt
+*.ckpt
+
+# Secrets
+.env
