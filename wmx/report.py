@@ -150,11 +150,14 @@ def main() -> None:
             "mean_object_mask_fraction": float(np.nanmean(ref["mask_frac"]))}
     h0 = decision(M, cfg, fl, "random", "agent")
     sec = decision(M, cfg, fl, "agent_noise", "agent")
+    secondary = {"agent_noise_minus_agent": sec,
+                 "abs_log_ratio_agent_minus_random": decision(M, cfg, fl, "agent", "random", stat="abslog"),
+                 "direction_agreement_random_minus_agent": decision(M, cfg, fl, "random", "agent", stat="cos"),
+                 "caveat": "agent_noise training noise has the same form as the evaluation continuations"}
     expl = {"note": "NOT pre-registered",
-            "h0_abs_log_ratio_agent_minus_random": decision(M, cfg, fl, "agent", "random", stat="abslog"),
             "h0_contact_window_start_states_only": decision(M, cfg, fl, "random", "agent", subsets=("contact_start",)),
             "h0_all_patches": decision(M, cfg, fl, "random", "agent", variant="all")}
-    rep = {**base_meta(cfg), "H0": h0, "secondary_agent_noise_vs_agent": sec, "table": table(M, cfg, fl),
+    rep = {**base_meta(cfg), "H0": h0, "secondary": secondary, "table": table(M, cfg, fl),
            "shuffle_check": shuffle_check(M, cfg, fl), "diagnostics": diag, "exploratory": expl}
     write_json(paths.results / "pilot.json", rep)
     v = h0["final"]
