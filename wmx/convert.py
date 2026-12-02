@@ -94,12 +94,16 @@ def save_episode(path: Path, ep: dict, meta: dict, prefix_rows: np.ndarray | Non
     tmp.replace(path)
 
 
-def convert_one(sim, cfg: dict, paths: Paths, raw_path: Path, out_path: Path, source: str) -> dict:
+def convert_one(sim, cfg: dict, paths: Paths, raw_path: Path, out_path: Path, source: str,
+                n_keep: int | None = None) -> dict:
     raw = load_raw(raw_path)
     seed = raw["scene_seed"]
-    if sim.s.seed != seed or sim.s.expected_sha != scene_sha(paths, seed):
-        sim.load(seed, scene_sha(paths, seed))
-    ep = record(sim, raw["rows"], raw["prefix_rows"])
+    sha = scene_sha(paths, seed) if paths.scene_dir(seed).exists() else \
+        read_json(paths.data / "scenes_extra" / str(seed) / "instance.json")["state_sha"]
+    if sim.s.seed != seed or sim.s.expected_sha != sha:
+        sim.load(seed, sha)
+    rows = raw["rows"] if n_keep is None else raw["rows"][: int(n_keep) * sim.per_model]
+    ep = record(sim, rows, raw["prefix_rows"])
     n = len(ep["action"])
     meta = base_meta(cfg, source=source, scene_seed=seed, episode_id=raw_path.stem, n_model_steps=n,
                      objects=sim.object_names(), obj_state_layout="per object: x y z qw qx qy qz",
@@ -120,16 +124,22 @@ def main() -> None:
     cfg = load_config(a.config); require(cfg, "task", "gpu_type"); assert_gpu(cfg)
     paths = Paths.from_cfg(cfg)
     raws = sorted((paths.raw / a.source).glob("*.npz"), key=lambda p: (load_raw_seed(p), p.name))
+    sel_path = paths.raw / a.source / "selection.json"
+    sel = read_json(sel_path)["episodes"] if sel_path.exists() else None   # written by `collect trim`
+    if sel is None and a.source in ("agent", "agent_noise", "random", "oracle"):
+        raise SystemExit(f"{sel_path} missing: run `python -m wmx.collect trim --source {a.source}` first")
+    if sel is not None:
+        raws = [p for p in raws if p.name in sel]
     todo = [p for i, p in enumerate(raws) if i % a.n_shards == a.shard]
     todo = [p for p in todo if not (paths.episodes / a.source / p.name).exists()]
     print(f"[convert] {a.source}: {len(todo)} raw episodes to convert in shard {a.shard}/{a.n_shards}", flush=True)
     if not todo:
         return
     from .sim import Sim
-    first = load_raw_seed(todo[0])
-    sim = Sim(cfg, paths, cfg["task"], instance=paths.scene_dir(first) / "instance.json", render=True)
+    sim = Sim(cfg, paths, cfg["task"], seed=load_raw_seed(todo[0]), render=True)
     for p in todo:
-        m = convert_one(sim, cfg, paths, p, paths.episodes / a.source / p.name, a.source)
+        m = convert_one(sim, cfg, paths, p, paths.episodes / a.source / p.name, a.source,
+                        n_keep=None if sel is None else sel[p.name])
         print(f"[convert] {p.name}: seed {m['scene_seed']} N={m['n_model_steps']}", flush=True)
 
 
