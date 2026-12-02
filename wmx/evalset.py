@@ -1,8 +1,7 @@
 """Stage 4 evaluation set: 200 start states on the 5 validation scenes, 4 ground-truth branches of 10 model steps each.
 
 Inside the EFE image:
-    python -m wmx.evalset random-episodes        # fresh random walks on the val scenes (not the Stage 3 val ones)
-    python -m wmx.evalset plan                   # sample 100 oracle + 100 random-walk start states (eval.sample_seed)
+    python -m wmx.evalset plan                   # 100 contact-window + 100 uniform oracle start states (eval.sample_seed)
     python -m wmx.evalset branches --shard i --n-shards k
 
 At each start state: 2 random-walk sequences and 2 noisy continuations of the episode's own next 10 actions. Each is
@@ -21,55 +20,59 @@ import json
 
 import numpy as np
 
-from .collect import _rng, gen_random, noisy_continuation, random_walk_chunk, joint_range
+from .collect import _rng, noisy_continuation, random_walk_chunk, joint_range
 from .config import Paths, assert_gpu, base_meta, load_config, load_split, read_json, require, write_json
-from .convert import load_raw, record, save_raw
+from .convert import record
 
 
 def _sha(paths, s):
     return read_json(paths.scene_dir(s) / "instance.json")["state_sha"]
 
 
-def cmd_random_episodes(a, cfg, paths):
-    require(cfg, "task", "gpu_type"); assert_gpu(cfg)
-    from .sim import Sim
-    split = load_split(paths)
-    sim = Sim(cfg, paths, cfg["task"], instance=paths.scene_dir(split["val"][0]) / "instance.json")
-    for s in split["val"]:
-        sim.load(s, _sha(paths, s))
-        for i in range(int(cfg["eval"]["val_random_episodes_per_scene"])):
-            out = paths.eval / "random_raw" / f"{s}_{i:03d}.npz"
-            if not out.exists():
-                save_raw(out, gen_random(sim, cfg, paths, s, i, "eval_random"), s, {"index": i})
-    print("[evalset] random episodes done")
+def contact_steps(obj_state: np.ndarray, T: int, tol: float) -> np.ndarray:
+    """Model steps t (0 <= t <= N - T) at which some object moves more than `tol` within the next T steps."""
+    pos = obj_state.reshape(len(obj_state), -1, 7)[..., :3]
+    N = len(pos) - 1
+    out = []
+    for t in range(0, N - T + 1):
+        disp = np.linalg.norm(pos[t + 1:t + T + 1] - pos[t], axis=-1).max()
+        if disp > tol:
+            out.append(t)
+    return np.asarray(out, dtype=int)
 
 
 def cmd_plan(a, cfg, paths):
-    ev = cfg["eval"]; per = int(cfg["steps"]["physics_per_model_step"]); T = int(ev["horizon_model_steps"])
+    """Start states from the val scenes' oracle episodes only (prereg change 2026-12-02): n_states_oracle_contact inside
+    contact windows, then n_states_oracle_uniform uniformly over the remaining steps. Needs the converted val oracle
+    episodes (python -m wmx.convert --source val) for their obj_state."""
+    ev = cfg["eval"]; T = int(ev["horizon_model_steps"]); tol = float(ev["obj_moved_tol_m"])
     split = load_split(paths)
     rng = np.random.default_rng(int(ev["sample_seed"]))
-    pools = {"oracle": [], "random": []}
+    contact, allsteps = [], []
     for s in split["val"]:
-        n = np.load(paths.scene_dir(s) / "oracle.npz")["actions"].shape[0] // per
-        pools["oracle"] += [{"kind": "oracle", "scene_seed": s, "episode": f"scenes/{s}/oracle.npz", "t": t}
-                            for t in range(0, n - T + 1)]
-    for f in sorted((paths.eval / "random_raw").glob("*.npz")):
-        r = load_raw(f); n = r["rows"].shape[0] // per
-        pools["random"] += [{"kind": "random", "scene_seed": r["scene_seed"], "episode": f"eval/random_raw/{f.name}", "t": t}
-                            for t in range(0, n - T + 1)]
-    states = []
-    for kind, n_k in (("oracle", ev["n_states_oracle"]), ("random", ev["n_states_random"])):
-        idx = rng.choice(len(pools[kind]), size=int(n_k), replace=False)
-        states += [pools[kind][i] for i in sorted(idx)]
+        ep = paths.episodes / "val" / f"{s}_oracle.npz"
+        with np.load(ep, allow_pickle=False) as z:
+            obj = z["obj_state"]
+        base = {"scene_seed": s, "episode": f"scenes/{s}/oracle.npz"}
+        contact += [{**base, "t": int(t)} for t in contact_steps(obj, T, tol)]
+        allsteps += [{**base, "t": t} for t in range(0, len(obj) - 1 - T + 1)]
+    n_c, n_u = int(ev["n_states_oracle_contact"]), int(ev["n_states_oracle_uniform"])
+    if len(contact) < n_c:
+        raise SystemExit(f"only {len(contact)} contact-window steps on the val scenes (< {n_c})")
+    pick_c = [contact[i] for i in sorted(rng.choice(len(contact), n_c, replace=False))]
+    taken = {(d["scene_seed"], d["t"]) for d in pick_c}
+    rest = [d for d in allsteps if (d["scene_seed"], d["t"]) not in taken]
+    pick_u = [rest[i] for i in sorted(rng.choice(len(rest), n_u, replace=False))]
+    states = [{**d, "kind": "oracle_contact"} for d in pick_c] + [{**d, "kind": "oracle_uniform"} for d in pick_u]
     for i, st in enumerate(states):
         st["id"] = f"s{i:03d}"
-    write_json(paths.eval / "plan.json", {"states": states, **base_meta(cfg)})
-    print(f"[evalset] planned {len(states)} start states")
+    write_json(paths.eval / "plan.json", {"states": states, "n_contact_steps_available": len(contact),
+                                         "n_steps_available": len(allsteps), **base_meta(cfg)})
+    print(f"[evalset] planned {len(states)} start states ({len(contact)} contact-window steps available)")
 
 
 def _episode_rows(paths, st) -> np.ndarray:
-    p = paths.data / st["episode"]
-    return np.load(p)["actions"] if st["kind"] == "oracle" else load_raw(p)["rows"]
+    return np.load(paths.data / st["episode"])["actions"]
 
 
 def cmd_branches(a, cfg, paths):
@@ -132,7 +135,6 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("random-episodes").set_defaults(fn=cmd_random_episodes)
     sub.add_parser("plan").set_defaults(fn=cmd_plan)
     p = sub.add_parser("branches"); p.add_argument("--shard", type=int, default=0); p.add_argument("--n-shards", type=int, default=1); p.set_defaults(fn=cmd_branches)
     a = ap.parse_args()
