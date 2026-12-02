@@ -4,8 +4,8 @@
 
 efe_commit: 3407d5f7
 image: ghcr.io/mll-lab-nu/efe:robotwin-0.1.2
-task: null                 # spec: set in Stage 0 (python -m wmx.stage0 pick-task)
-official_seed: null        # spec: from the task's instance.json (filled by stage0 pick-task)
+task: put_bottles_dustbin  # chosen by hand 2026-12-02: the pick rule selects no task (see 03_PREREGISTRATION.md change log)
+official_seed: 28831       # from tasks/robotwin-2/robotwin_2_0_put_bottles_dustbin-privileged/environment/instance.json
 gpu_type: null             # spec: set in Stage 0, never mixed; every sim job asserts it
 
 paths:
@@ -35,7 +35,8 @@ scenes:
   replay_control_max_success: 2   # out of 11
   first_seed: 0
   max_seed_tried: 200        # impl: give up (and report) if 55 seeds are not kept below this
-  objects: null              # impl: list of env attribute paths, e.g. ["bottles[0]", "dustbin"]; null = auto-discover Actors
+  objects: ["bottles[0]", "bottles[1]", "bottles[2]"]   # the manipulated objects; the dustbin is static
+  interchangeable: [["bottles[0]", "bottles[1]", "bottles[2]"]]   # matched up to permutation when comparing scenes
 
 steps:
   physics_hz: 250
@@ -101,8 +102,11 @@ model:
 
 eval:
   n_states: 200
-  n_states_oracle: 100
-  n_states_random: 100
+  # Start states (prereg change 2026-12-02): all from the val scenes' oracle episodes, none from random walks, so the
+  # start-state distribution does not favour the `random` model. Half inside "contact windows" (some object moves
+  # more than obj_moved_tol_m during the next horizon of the oracle trajectory), half uniform over the episode.
+  n_states_oracle_contact: 100
+  n_states_oracle_uniform: 100
   sequences_per_state: 4
   n_random_sequences: 2
   n_continuation_sequences: 2
@@ -112,8 +116,9 @@ eval:
   bootstrap_seed: 0
   ci_level: 0.95
   sample_seed: 1234
-  val_random_episodes_per_scene: 4   # impl: fresh random-walk episodes per val scene to draw start states from
   obj_patch_radius_m: 0.05           # impl: object footprint radius projected into the head camera for the patch mask
-  obj_moved_tol_m: 0.002             # impl: diagnostic: a pair "involves contact" if objects end > 2 mm apart
-  min_pairs_differ_fraction: 0.9     # spec: >= 90% of pairs have true outcomes above the floor
+  obj_moved_tol_m: 0.002             # a pair is a "contact pair" if some object ends > 2 mm apart between the two branches
+  # Object-grounded metrics use contact pairs only (prereg change): elsewhere the object patches differ only through
+  # occlusion by the arm. The 5th-percentile floor still applies to the all-patch variant.
+  min_states_with_contact_pair: 0.25 # validator 4: at least this fraction of start states has >= 1 contact pair
   shuffle_seed: 7
