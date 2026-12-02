@@ -57,7 +57,7 @@ def test_bootstrap_and_verdicts():
 def test_continuation_guard():
     S = 20
     base = {"pair_kind": np.array([["random", "mixed", "mixed", "mixed", "mixed", "continuation"]] * S),
-            "start_kind": np.array(["oracle"] * S)}
+            "start_kind": np.array(["oracle_contact"] * S), "obj_moved": np.ones((S, 6))}
 
     def fake(scale_all, scale_cont):
         m = dict(base)
@@ -104,3 +104,26 @@ def test_set_config_value_keeps_comments(tmp_path):
     p.write_text("task: null    # set in Stage 0\nother: 1\n")
     set_config_value("task", "put_bottles_dustbin", p)
     assert p.read_text().splitlines()[0] == "task: put_bottles_dustbin    # set in Stage 0"
+
+
+def test_og_uses_contact_pairs_only():
+    S = 4
+    m = {"pair_kind": np.array([["random", "mixed", "mixed", "mixed", "mixed", "continuation"]] * S),
+         "start_kind": np.array(["oracle_uniform"] * S),
+         "num_og": np.tile(np.array([1.0, 1, 1, 1, 1, 9.0]), (S, 1)), "den_og": np.ones((S, 6)),
+         "obj_moved": np.tile(np.array([0, 0, 0, 0, 0, 1.0]), (S, 1))}
+    assert np.allclose(report.per_state(m, "og", 0.0, "all"), 9.0)           # only the contact pair counts
+    m["obj_moved"] = np.zeros((S, 6))
+    assert np.all(np.isnan(report.per_state(m, "og", 0.0, "all")))
+
+
+def test_contact_steps_and_matched_distance():
+    from wmx.evalset import contact_steps
+    from wmx.scenes import matched_distance
+    obj = np.zeros((30, 7)); obj[15:, 0] = 0.1                                # the object jumps at step 15
+    c = contact_steps(obj, 10, 0.002)
+    assert c.min() == 5 and c.max() == 14
+    A = np.array([[0, 0, 0], [1, 0, 0], [5, 5, 5]], float); B = A[[1, 0, 2]]
+    names = ["b[0]", "b[1]", "bin"]
+    assert matched_distance(A, B, names, [["b[0]", "b[1]"]]) == 0.0
+    assert matched_distance(A, B, names, []) == 2.0
