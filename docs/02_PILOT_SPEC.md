@@ -73,6 +73,8 @@ Goal: one official task passes its own reference solution on the machine that wi
 
 **Pick the pilot task.** Download `index/robotwin-2.json` from the runs dataset. Choose the core task where `claude_code-opus_5_5-high` succeeds in Privileged and fails in Standard. If more than one qualifies, prefer `put_bottles_dustbin`, then `place_bread_skillet`, then `hanging_mug`. If none qualifies, widen to all 47 tasks with the same rule. Record the choice in `configs/pilot.yaml`.
 
+**Decided 2026-12-02:** no task qualifies (Opus 5.5 passes all three core tasks in both settings, one run each, and has no runs on other RoboTwin tasks), so the task is fixed to `put_bottles_dustbin`. See the change log in `03_PREREGISTRATION.md`.
+
 ## Stage 1: scene variants and the replay control (week 1 gate)
 
 Goal: 55 verified scenes plus the official one, and proof that an answer from one scene does not transfer blindly to another.
@@ -81,7 +83,7 @@ Goal: 55 verified scenes plus the official one, and proof that an answer from on
 2. **Verify solvable.** Run `run-oracle` on the new instance, then `replay --repeat 2`. Keep the seed only if both replays succeed with equal `state_sha`. Write `verify.json` (success, steps, hashes) and keep `oracle.npz`.
 3. **Stop at 55 kept seeds.** In ascending seed order: the first 40 are `explore`, the next 5 are `val`, the next 10 are `test`. The official seed is the 11th test scene. Write `data/scenes/split.json`. Never edit it by hand.
 4. **Measure variation.** For each kept seed record every task object's initial position. Report the spread (standard deviation in cm per object) across the 40 explore scenes.
-5. **Replay control.** For each of the 11 test scenes, replay the oracle trajectory of the nearest explore scene (smallest summed object-position distance) open-loop. Report the success rate.
+5. **Replay control.** For each of the 11 test scenes, replay the oracle trajectory of the nearest explore scene (smallest summed object-position distance, minimised over permutations of interchangeable objects such as the three bottles) open-loop. Report the success rate.
 
 **Gate:** the replay control succeeds on at most 2 of 11 test scenes. If it succeeds on more, the task is too insensitive to object placement. Move to the next task in Stage 0's order and repeat. If all three core tasks fail the gate, stop and report.
 
@@ -124,7 +126,7 @@ The progress predictor that branch-and-rank needs is not built in the pilot. The
 
 Every metric is computed on one shared evaluation set that no model trained on, with the simulator as ground truth.
 
-**Evaluation set.** From the 5 validation scenes, take 200 start states: 100 sampled from oracle episodes and 100 from random-walk episodes, generated fresh for this purpose. At each start state, generate 4 action sequences of 10 model steps (1 s): two random-walk sequences and two noisy continuations of the episode's own actions. Execute every sequence in the simulator from that state (reset, replay prefix, branch). Store true frames and `obj_state`. Result: 800 ground-truth branches, 4 per state, in `data/eval/`.
+**Evaluation set.** From the 5 validation scenes, take 200 start states, all from the oracle episodes: 100 from contact windows (some object moves more than 2 mm within the next 10 steps of the oracle trajectory) and 100 uniformly from the remaining steps. (Revised 2026-12-02: the draft took 100 from random-walk episodes, which put the `random` model in its own state distribution.) At each start state, generate 4 action sequences of 10 model steps (1 s): two random-walk sequences and two noisy continuations of the episode's own actions. Execute every sequence in the simulator from that state (reset, replay prefix, branch). Store true frames and `obj_state`. Result: 800 ground-truth branches, 4 per state, in `data/eval/`.
 
 **Action-following ratio (primary).** For a start state and two action sequences $a$ and $a'$, compare how far apart the model's two predictions are with how far apart the simulator's two outcomes are, in encoder feature space at step 10.
 
@@ -140,7 +142,7 @@ Compute $R$ for all 6 pairs among the 4 sequences at each state. Drop pairs whos
 
 **Direction agreement.** Cosine similarity between the predicted difference $\hat{z}_{10}(a) - \hat{z}_{10}(a')$ and the true difference $z_{10}(a) - z_{10}(a')$. A model can have $R$ near 1 while responding to actions in the wrong way. This catches it.
 
-**Object-grounded versions.** Recompute both metrics using only the patches that contain a task object in the true frames. Get the patch mask by projecting `obj_state` positions through the head camera calibration. Robot-arm patches respond to actions trivially. Object patches respond only through contact.
+**Object-grounded versions.** Recompute both metrics using only the patches that contain a task object in the true frames. Get the patch mask by projecting `obj_state` positions through the head camera calibration. Robot-arm patches respond to actions trivially. Object patches respond only through contact. They are computed on **contact pairs** only: pairs where some object ends more than 2 mm apart between the two branches. Without contact, object patches change only through occlusion by the arm. The 5th-percentile denominator floor applies to the all-patch versions.
 
 **Replay error.** Mean squared feature error at step 10 over the 800 branches, and object position error in centimeters through the state decoder.
 
@@ -153,8 +155,8 @@ This ratio is this project's own operational definition of action influence. Bef
 ```yaml
 efe_commit: 3407d5f7
 image: ghcr.io/mll-lab-nu/efe:robotwin-0.1.2
-task: null                 # set in Stage 0
-official_seed: null        # from the task's instance.json
+task: put_bottles_dustbin  # fixed 2026-12-02 (pick rule selected none)
+official_seed: 28831
 gpu_type: null             # set in Stage 0, never mixed
 
 scenes:
@@ -185,7 +187,7 @@ model:
   grad_steps: null         # set once from LatentShift settings, same for all 12 runs
 
 eval:
-  n_states: 200
+  n_states: 200              # revised: 100 contact-window + 100 uniform oracle start states
   sequences_per_state: 4
   horizon_model_steps: 10
   denominator_floor_percentile: 5
