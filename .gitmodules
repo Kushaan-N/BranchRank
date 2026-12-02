@@ -1,0 +1,4 @@
+[submodule "third_party/embodied-first-exam"]
+	path = third_party/embodied-first-exam
+	url = https://github.com/mll-lab-nu/embodied-first-exam.git
+	shallow = true
