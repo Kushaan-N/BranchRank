@@ -12,6 +12,7 @@ Everything under "exploratory" is NOT pre-registered and must be labelled as suc
 from __future__ import annotations
 
 import json
+import warnings
 
 import numpy as np
 
@@ -52,17 +53,18 @@ def per_state(m: dict, variant: str, floor: float, subset: str, stat: str = "rat
         val = num / np.where(keep, den, np.nan)
     elif stat == "abslog":
         val = np.abs(np.log(num / np.where(keep, den, np.nan)))
-    else:  # cos / cos_shuf
-        val = np.where(keep, m[f"{stat}_{variant}"], np.nan)
-    with np.errstate(all="ignore"):
-        import warnings
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", RuntimeWarning)
-            return np.nanmedian(val, axis=1)
+    elif stat == "cos":
+        val = np.where(keep, m[f"cos_{variant}"], np.nan)
+    elif stat == "cos_shuf":
+        val = np.where(keep, m[f"cos_{variant}_shuf"], np.nan)
+    else:
+        raise ValueError(stat)
+    with warnings.catch_warnings(), np.errstate(all="ignore"):
+        warnings.simplefilter("ignore", RuntimeWarning)
+        return np.nanmedian(val, axis=1)
 
 
 def dataset_state_values(M, cfg, src, variant, floor, subset, stat="ratio") -> np.ndarray:
-    import warnings
     vals = np.stack([per_state(M[(src, s)], variant, floor, subset, stat) for s in cfg["model"]["ensemble_seeds"]])
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
