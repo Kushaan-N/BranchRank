@@ -60,7 +60,7 @@ def _verify_scene(sim, cfg: dict, paths: Paths, seed: int, code: str, instance_s
 def cmd_make(a, cfg, paths):
     require(cfg, "task", "official_seed", "gpu_type"); assert_gpu(cfg)
     lo, hi = [int(x) for x in a.seeds.split(":")]
-    seeds = [s for s in range(lo, hi) if s != int(cfg["official_seed"])]
+    seeds = [s for s in range(lo, hi) if s != int(cfg["official_seed"])][a.shard::a.n_shards]
     seeds = [s for s in seeds if not (paths.scene_dir(s) / "verify.json").exists()]
     if not seeds:
         return
@@ -173,7 +173,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("make"); p.add_argument("--seeds", required=True, help="lo:hi (hi exclusive)"); p.set_defaults(fn=cmd_make)
+    p = sub.add_parser("make"); p.add_argument("--seeds", required=True, help="lo:hi (hi exclusive)")
+    p.add_argument("--shard", type=int, default=0); p.add_argument("--n-shards", type=int, default=1); p.set_defaults(fn=cmd_make)
     sub.add_parser("official").set_defaults(fn=cmd_official)
     sub.add_parser("split").set_defaults(fn=cmd_split)
     sub.add_parser("variation").set_defaults(fn=cmd_variation)
