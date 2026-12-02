@@ -1,0 +1,19 @@
+[project]
+name = "wmx"
+version = "0.1.0"
+description = "BranchRank pilot: world-model data collection and action-influence metrics on EFE RoboTwin"
+requires-python = ">=3.10"
+# Simulation stages run inside the EFE RoboTwin image, which already provides numpy, pyyaml, pillow and torch.
+# Stage 3/4 model code needs torch; install this package only into an environment you have chosen for it.
+dependencies = ["numpy", "pyyaml", "pillow"]
+
+[project.optional-dependencies]
+model = ["torch>=2.1"]
+test = ["pytest"]
+
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["wmx*"]
