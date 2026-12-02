@@ -122,12 +122,15 @@ def table(M, cfg, fl) -> dict:
 
 
 def shuffle_check(M, cfg, fl) -> dict:
-    """Validator 4: a model fed shuffled actions scores lower on direction agreement than with true actions."""
-    out = {}
+    """Validator 4: fed shuffled actions (another start state's sequences), a model's direction agreement drops.
+    `lower` = the bootstrap interval of the per-state drop (true - shuffled, all-patch cosine) lies above 0.
+    Required for at least one model: a model that ignores actions (a possible H0 outcome) shows no drop."""
+    ev = cfg["eval"]; out = {}
     for (src, seed), m in M.items():
-        true = float(np.nanmean(per_state(m, "all", fl["all"], "all", "cos")))
-        shuf = float(np.nanmean(per_state(m, "all", fl["all"], "all", "cos_shuf")))
-        out[f"{src}_seed{seed}"] = {"cos_true": true, "cos_shuffled": shuf, "lower": shuf < true}
+        t = per_state(m, "all", fl["all"], "all", "cos"); sh = per_state(m, "all", fl["all"], "all", "cos_shuf")
+        ci = bootstrap(t - sh, int(ev["bootstrap_resamples"]), int(ev["bootstrap_seed"]), float(ev["ci_level"]))
+        out[f"{src}_seed{seed}"] = {"cos_true": float(np.nanmean(t)), "cos_shuffled": float(np.nanmean(sh)),
+                                    "drop_ci": [ci["lo"], ci["hi"]], "lower": bool(ci["lo"] > 0)}
     return out
 
 
