@@ -226,20 +226,22 @@ def budget(paths: Paths) -> int:
 
 
 def cmd_joint_range(a, cfg, paths):
-    """Practical range of each of the 14 command columns: min/max over the explore oracles' commands, widened. The
+    """Practical range of each of the 14 command columns: robust percentiles of the explore oracles' commands, widened. The
     URDF limits (+-10 rad) are far outside anything reachable, so "half of each joint's range" needs this instead."""
     require(cfg, "task", "gpu_type"); assert_gpu(cfg)
     split = load_split(paths)
     sim = _sim(cfg, paths, split["explore"][0])
     cmds = np.concatenate([sim.rows_to_cmd14(np.load(paths.scene_dir(s) / "oracle.npz")["actions"])
                            for s in split["explore"]])
-    lo, hi = cmds.min(0), cmds.max(0)
+    p_lo, p_hi = [float(x) for x in cfg["collect"]["joint_range_percentiles"]]
+    lo, hi = np.percentile(cmds, p_lo, axis=0), np.percentile(cmds, p_hi, axis=0)   # robust to 2*pi wraps
     w = float(cfg["collect"]["joint_range_widen"]) * (hi - lo)
     lo, hi = lo - w, hi + w
     lim = sim.arm_limits(); arm = [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12]
     lo[arm] = np.maximum(lo[arm], lim[:, 0]); hi[arm] = np.minimum(hi[arm], lim[:, 1])
     lo[[6, 13]], hi[[6, 13]] = 0.0, 1.0
     write_json(paths.data / "joint_range.json", {"lo": lo, "hi": hi, "source": "explore oracles",
+                                                 "percentiles": [p_lo, p_hi],
                                                  "widen": cfg["collect"]["joint_range_widen"], **base_meta(cfg)})
     print(json.dumps({"lo": lo.round(3).tolist(), "hi": hi.round(3).tolist()}))
 
