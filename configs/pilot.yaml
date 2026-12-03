@@ -52,7 +52,8 @@ collect:
   random_waypoint_seconds: 0.5   # impl: random walk = new joint-space waypoint every 0.5 s, linearly interpolated
   random_step_scale: 0.15        # impl: waypoint step std, as a fraction of each joint's practical range
   random_gripper_toggle_prob: 0.1  # impl: per-waypoint probability that a gripper flips open/closed
-  joint_range_source: oracle     # impl: practical joint range = min/max over explore-scene oracle targets ...
+  joint_range_source: oracle     # impl: practical joint range = robust percentiles of explore-scene oracle targets ...
+  joint_range_percentiles: [0.5, 99.5]   # (min/max was set by one scene whose planner wrapped two joints by 2*pi)
   joint_range_widen: 0.25        # impl: ... widened by this fraction of its span on each side (URDF limits are +-10 rad)
   random_min_range_coverage: 0.5 # spec: random joint targets cover >= half of each joint's range
   noise_scale_rad: 0.05
