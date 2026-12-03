@@ -5,7 +5,7 @@
 #SBATCH --job-name=wmx-train
 #SBATCH --partition=gpu-highvram
 #SBATCH --gres=gpu:1
-#SBATCH --constraint=a100   # Unity A100s: gpu-highvram, gpu-preempt-highvram (not the gpu partition); avoid L40S (EFE: 4 RoboTwin scenes fail to rebuild there)
+#SBATCH --constraint=a100-80g   # one GPU model only (40g and 80g report different names); Unity A100s are in gpu-highvram + gpu-preempt-highvram; avoid L40S (EFE: 4 RoboTwin scenes fail to rebuild there)
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
 #SBATCH --time=12:00:00
