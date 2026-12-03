@@ -1,0 +1,132 @@
+{
+ "task": "put_bottles_dustbin",
+ "efe_commit": "3407d5f7",
+ "gpu_type": "NVIDIA A100-SXM4-80GB",
+ "slurm_job": "2689196",
+ "stage": 0,
+ "rungs": {
+  "rebuild": {
+   "ok": true,
+   "shas": [
+    "8766c75a74ac",
+    "8766c75a74ac",
+    "8766c75a74ac"
+   ]
+  },
+  "oracle": {
+   "ok": true,
+   "live": {
+    "attempts": [
+     {
+      "exec": {
+       "ok": true
+      },
+      "success": true,
+      "n_rows": 8870
+     }
+    ],
+    "success": true
+   },
+   "replays": [
+    {
+     "success": true,
+     "sim_steps": 8870,
+     "resets": 6,
+     "state_sha": "923b0e1070ef"
+    },
+    {
+     "success": true,
+     "sim_steps": 8870,
+     "resets": 7,
+     "state_sha": "923b0e1070ef"
+    }
+   ],
+   "n_rows": 8870
+  },
+  "render": {
+   "ok": true,
+   "shape": [
+    240,
+    320,
+    3
+   ],
+   "pixel_var": 1709.9281005181015
+  },
+  "conversion": {
+   "ok": true,
+   "max_abs_err": 3.2511624503683834e-08,
+   "per_column": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "instance": {
+  "task": "put_bottles_dustbin",
+  "seed": 28831,
+  "embodiment": "aloha-agilex",
+  "state_sha": "8766c75a74ac",
+  "text": "Put all three bottles into the dustbin that stands on the floor at the robot's left (x = -0.45). Only the left arm can reach the dustbin, so bottles on the right half of the table must be handed over from the right arm to the left arm in the air.",
+  "n_active_joints": 16
+ },
+ "objects": [
+  "bottles[0]",
+  "bottles[1]",
+  "bottles[2]"
+ ],
+ "camera": {
+  "intrinsic_cv": [
+   [
+    358.6421813964844,
+    0.0,
+    160.0
+   ],
+   [
+    0.0,
+    358.6421813964844,
+    120.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ]
+  ],
+  "extrinsic_cv": [
+   [
+    1.0,
+    0.0,
+    0.0,
+    0.03200000524520874
+   ],
+   [
+    0.0,
+    -0.800000011920929,
+    -0.6000000238418579,
+    0.44999998807907104
+   ],
+   [
+    0.0,
+    0.6000000238418579,
+    -0.800000011920929,
+    1.350000023841858
+   ]
+  ],
+  "native_hw": [
+   240,
+   320
+  ]
+ }
+}
