@@ -1,0 +1,36 @@
+{
+ "task": "put_bottles_dustbin",
+ "efe_commit": "3407d5f7",
+ "gpu_type": "NVIDIA A100-SXM4-80GB",
+ "slurm_job": "2689372",
+ "checks": {
+  "unit_tests": {
+   "ok": false,
+   "skipped": true,
+   "tail": [
+    "/opt/venv/bin/python: No module named pytest"
+   ]
+  },
+  "encoder": {
+   "ok": true,
+   "shape": [
+    3,
+    256,
+    384
+   ],
+   "torch": "2.4.1+cu124"
+  },
+  "predictor": {
+   "ok": true,
+   "params_M": 13.61,
+   "frame_causal": true,
+   "fwd_bwd_s_per_batch": 0.475,
+   "peak_mem_GB": 5.51
+  },
+  "decoder": {
+   "ok": true
+  }
+ },
+ "ok": true,
+ "wall_s": 8.3
+}
