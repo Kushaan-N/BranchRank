@@ -7,5 +7,14 @@
   "time": "2026-12-03 21:40:44",
   "n_checks": 5,
   "failed": []
+ },
+ {
+  "stage": 1,
+  "sim": false,
+  "ok": true,
+  "error": null,
+  "time": "2026-12-03 22:10:33",
+  "n_checks": 174,
+  "failed": []
  }
 ]
