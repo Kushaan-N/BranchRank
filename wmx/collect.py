@@ -136,6 +136,27 @@ def cmd_agent_ingest(a, cfg, paths):
         out_root = tdir.parent                       # .../app/output
         run_id = hashlib.sha1(str(tdir.relative_to(jobs)).encode()).hexdigest()[:10]
         run = {"run_id": run_id, "trace_dir": str(tdir), "episodes": [], "skipped": []}
+        # per-run result files (Harbor's, or scripts/agent_apptainer.sbatch's result.json): keep every token / cost /
+        # time number found whatever the schema, and the harness description (a deviation note when not Harbor)
+        harness = "harbor"
+        trial = out_root
+        for _ in range(4):
+            trial = trial.parent
+            res = sorted(trial.glob("result*.json"))
+            if res:
+                nums = {}
+                for r in res:
+                    try:
+                        d = json.loads(r.read_text())
+                    except (ValueError, OSError):
+                        continue
+                    nums.update({k: v for k, v in _numbers(d)
+                                 if re.search(r"token|cost|usd|sec|time|duration|wall|turns", k, re.I)})
+                    if isinstance(d, dict) and isinstance(d.get("harness"), str):
+                        harness = d["harness"]
+                run["harbor_numbers"] = nums; run["trial_dir"] = str(trial)
+                break
+        run["harness"] = harness
         for f in sorted(tdir.glob("*.npz")):
             z = np.load(f, allow_pickle=False)
             seed, kind, sha = int(z["seed"]), str(z["kind"]), str(z["instance_sha"])
@@ -155,7 +176,8 @@ def cmd_agent_ingest(a, cfg, paths):
             save_raw(out_dir / f"{eid}.npz", z["actions"].astype(np.float64), seed,
                      {"trace_file": str(f), "trace_kind": kind, "trace_success": bool(z["success"]),
                       "t_start": float(z["t_start"]), "t_end": float(z["t_end"]), "run_id": run_id,
-                      "rows_precision": "float32 in rcb_trace; observations re-simulated from these rows"})
+                      "rows_precision": "float32 in rcb_trace; observations re-simulated from these rows",
+                      "harness": harness})
             run["episodes"].append({"id": eid, "seed": seed, "model_steps": n})
         log = out_root / "rcb_session_log.jsonl"
         if log.exists():
@@ -163,21 +185,6 @@ def cmd_agent_ingest(a, cfg, paths):
             run["session_log"] = {"trace_dropped": sum(e.get("ev") == "trace_dropped" for e in evs),
                                   "resets": sum(e.get("ev") == "reset" for e in evs),
                                   "sessions": sum(e.get("ev") == "session_start" for e in evs)}
-        # Harbor's per-trial result files: keep every token / cost / time number found, whatever the schema
-        trial = out_root
-        for _ in range(4):
-            trial = trial.parent
-            res = sorted(trial.glob("result*.json"))
-            if res:
-                nums = {}
-                for r in res:
-                    try:
-                        nums.update({k: v for k, v in _numbers(json.loads(r.read_text()))
-                                     if re.search(r"token|cost|usd|sec|time|duration", k, re.I)})
-                    except (ValueError, OSError):
-                        pass
-                run["harbor_numbers"] = nums; run["trial_dir"] = str(trial)
-                break
         runs.append(run)
         print(f"[ingest] {run_id}: {len(run['episodes'])} episodes, {len(run['skipped'])} skipped", flush=True)
     write_json(paths.data / "agent_ingest.json", {**base_meta(cfg), "jobs": str(jobs), "runs": runs})
