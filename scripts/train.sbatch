@@ -3,9 +3,9 @@
 #   sbatch scripts/train.sbatch            (after norm-stats; model.grad_steps must be set in configs/pilot.yaml)
 # Array index i -> source = SOURCES[i / 3], seed = ensemble_seeds[i % 3]. Concurrency capped at 4.
 #SBATCH --job-name=wmx-train
-#SBATCH --partition=gpu
+#SBATCH --partition=gpu-highvram
 #SBATCH --gres=gpu:1
-#SBATCH --constraint=a100
+#SBATCH --constraint=a100   # Unity A100s: gpu-highvram, gpu-preempt-highvram (not the gpu partition); avoid L40S (EFE: 4 RoboTwin scenes fail to rebuild there)
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
 #SBATCH --time=12:00:00
