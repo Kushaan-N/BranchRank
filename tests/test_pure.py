@@ -127,3 +127,10 @@ def test_contact_steps_and_matched_distance():
     names = ["b[0]", "b[1]", "bin"]
     assert matched_distance(A, B, names, [["b[0]", "b[1]"]]) == 0.0
     assert matched_distance(A, B, names, []) == 2.0
+
+
+def test_random_walk_follows_wrapped_start():
+    lo, hi = -np.ones(14), np.ones(14); lo[[6, 13]], hi[[6, 13]] = 0, 1
+    start = np.zeros(14); start[0] = 2 * np.pi + 0.2                          # joint 0 commanded a full turn away
+    A = collect.random_walk_chunk(np.random.default_rng(3), start, lo, hi, CC, 5.0)
+    assert np.all(np.abs(A[:, 0] - 2 * np.pi) <= 1.0 + 1e-9)                  # stays on the start's branch, no swing
