@@ -1,6 +1,10 @@
 # Source this in every shell and job:  source scripts/env.sh
 # Large artifacts live in the scratch workspace (see ~/.claude/CLAUDE.md / Unity docs), never in /work or $HOME.
 WMX_REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Unity places workspaces on several scratch filesystems (e.g. /scratch4/workspace/...): ask ws_find, don't guess.
+if [ -z "${WMX_WS:-}" ] && command -v ws_find >/dev/null 2>&1; then
+  WMX_WS="$(ws_find branchrank 2>/dev/null || true)"
+fi
 WMX_WS="${WMX_WS:-/scratch/workspace/$USER-branchrank}"
 export WMX_REPO WMX_WS
 export WMX_DATA="$WMX_WS/data"
