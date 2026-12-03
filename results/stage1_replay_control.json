@@ -1,0 +1,78 @@
+{
+ "task": "put_bottles_dustbin",
+ "efe_commit": "3407d5f7",
+ "gpu_type": "NVIDIA A100-SXM4-80GB",
+ "slurm_job": "2689990",
+ "results": [
+  {
+   "test_seed": 61,
+   "source_explore_seed": 31,
+   "summed_obj_dist_m": 0.13468126181835785,
+   "success": false
+  },
+  {
+   "test_seed": 62,
+   "source_explore_seed": 3,
+   "summed_obj_dist_m": 0.1294142903203146,
+   "success": false
+  },
+  {
+   "test_seed": 63,
+   "source_explore_seed": 25,
+   "summed_obj_dist_m": 0.131210844950013,
+   "success": false
+  },
+  {
+   "test_seed": 65,
+   "source_explore_seed": 3,
+   "summed_obj_dist_m": 0.16040210280975603,
+   "success": false
+  },
+  {
+   "test_seed": 66,
+   "source_explore_seed": 35,
+   "summed_obj_dist_m": 0.11601259194652644,
+   "success": false
+  },
+  {
+   "test_seed": 67,
+   "source_explore_seed": 49,
+   "summed_obj_dist_m": 0.11773408722500989,
+   "success": false
+  },
+  {
+   "test_seed": 69,
+   "source_explore_seed": 34,
+   "summed_obj_dist_m": 0.08657224695015936,
+   "success": false
+  },
+  {
+   "test_seed": 70,
+   "source_explore_seed": 5,
+   "summed_obj_dist_m": 0.10949410981571435,
+   "success": false
+  },
+  {
+   "test_seed": 72,
+   "source_explore_seed": 52,
+   "summed_obj_dist_m": 0.1408907780541076,
+   "success": false
+  },
+  {
+   "test_seed": 74,
+   "source_explore_seed": 50,
+   "summed_obj_dist_m": 0.28105490367973174,
+   "success": false
+  },
+  {
+   "test_seed": 28831,
+   "source_explore_seed": 5,
+   "summed_obj_dist_m": 0.11616926785270348,
+   "success": false
+  }
+ ],
+ "n_success": 0,
+ "n_test": 11,
+ "max_allowed": 2,
+ "gate_pass": true
+}
