@@ -54,7 +54,8 @@ Each stage ends with its validator. Stop at the first failure (spec rule 2).
 | 3 | encode features (`wmx.model.encoder --source` x5); set `model.grad_steps`; `wmx.model.train norm-stats`; `sbatch scripts/train.sbatch` | `validate 3` |
 | 4 | `wmx.evalset plan` (needs the converted `val` episodes); `branches` (array); `wmx.model.encoder --eval`; `sbatch scripts/metrics.sbatch`; `wmx.report` | `validate 4` |
 
-Unit tests for the pure math: `scripts/wmx_exec.sh pytest -q tests`.
+Unit tests for the pure math (the image has no pip/pytest; pytest lives in `$WMX_WS/pylib`, installed with
+`uv pip install --target "$WMX_WS/pylib" --python-version 3.10 pytest`): `scripts/wmx_exec.sh pytest -q -p no:cacheprovider tests`.
 
 ## Implementation decisions the spec leaves open
 
