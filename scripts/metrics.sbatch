@@ -2,9 +2,10 @@
 # Stage 4: evaluate the 12 frozen models on the shared evaluation set (one array task per model).
 #   sbatch scripts/metrics.sbatch       then, anywhere with numpy:  python -m wmx.report && python -m wmx.validate 4
 #SBATCH --job-name=wmx-metrics
-#SBATCH --partition=gpu
+#SBATCH --partition=gpu-highvram,gpu-preempt-highvram
+#SBATCH --requeue
 #SBATCH --gres=gpu:1
-#SBATCH --constraint=a100
+#SBATCH --constraint=a100   # Unity A100s: gpu-highvram, gpu-preempt-highvram (not the gpu partition); avoid L40S (EFE: 4 RoboTwin scenes fail to rebuild there)
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=16G
 #SBATCH --time=02:00:00
