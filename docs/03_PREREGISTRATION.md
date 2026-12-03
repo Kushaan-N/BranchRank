@@ -91,3 +91,5 @@ The shuffled-action check in Stage 4 shows the metric measures what it claims. S
 6. **Replay-control matching** minimises over bottle permutations, because the oracle treats the bottles interchangeably.
 7. **Practical joint range** for the random-coverage check, because the URDF limits are ±10 rad.
 8. **Secondary measures added:** direction agreement on contact pairs, |log R|, and the caveat on `agent_noise`.
+
+**2026-12-03 (after Stage 1, before any Stage 2 training data).** The practical joint range used for the random walks and the Stage 2 coverage check is now the 0.5th to 99.5th percentile of the explore-scene oracle commands, widened by 25% per side, instead of their min/max. The motion planner wrapped two left-arm joints by 2π in one explore scene (seed 5: 6.44 and −6.27 rad, against at most ±2.8 rad in every other scene), so min/max gave spans of about 10 rad and a random walk sized to them would have flailed. No data had been generated from the old range.
