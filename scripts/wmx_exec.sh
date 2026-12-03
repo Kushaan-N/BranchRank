@@ -15,6 +15,6 @@ IMG_LD="/usr/local/nvidia/lib:/usr/local/nvidia/lib64:/usr/lib/x86_64-linux-gnu"
 exec apptainer exec --nv --writable-tmpfs --cleanenv \
   --env "LD_LIBRARY_PATH=$IMG_LD" \
   --bind "$WMX_REPO" --bind "$WMX_WS" \
-  --env "PYTHONPATH=$WMX_REPO:/opt/RoboTwin,WMX_DATA=$WMX_DATA,WMX_RUNS=$WMX_RUNS,WMX_EFE=$WMX_EFE,TORCH_HOME=$TORCH_HOME" \
+  --env "PYTHONPATH=$WMX_REPO:/opt/RoboTwin:$WMX_WS/pylib,WMX_DATA=$WMX_DATA,WMX_RUNS=$WMX_RUNS,WMX_EFE=$WMX_EFE,TORCH_HOME=$TORCH_HOME" \
   --env "WMX_CONFIG=${WMX_CONFIG:-$WMX_REPO/configs/pilot.yaml},SLURM_JOB_ID=${SLURM_JOB_ID:-},OMP_NUM_THREADS=${SLURM_CPUS_PER_TASK:-1},MKL_NUM_THREADS=${SLURM_CPUS_PER_TASK:-1}" \
   --pwd "$WMX_REPO" "$WMX_SIF" python -m "${args[@]}"
