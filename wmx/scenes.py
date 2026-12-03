@@ -58,8 +58,19 @@ def _verify_scene(sim, cfg: dict, paths: Paths, seed: int, code: str, instance_s
     return rec
 
 
+def require_stage0(cfg, paths) -> None:
+    """Stage 1 may start only after every Stage 0 rung passed for this task (spec rule 2)."""
+    f = paths.results / f"stage0_{cfg['task']}.json"
+    if not f.exists():
+        raise SystemExit(f"{f} missing: run Stage 0 first")
+    rungs = read_json(f)["rungs"]
+    bad = [k for k in ("rebuild", "oracle", "render", "conversion") if not rungs.get(k, {}).get("ok")]
+    if bad:
+        raise SystemExit(f"Stage 0 failed for {cfg['task']}: {bad}; not starting Stage 1")
+
+
 def cmd_make(a, cfg, paths):
-    require(cfg, "task", "official_seed", "gpu_type"); assert_gpu(cfg)
+    require(cfg, "task", "official_seed", "gpu_type"); assert_gpu(cfg); require_stage0(cfg, paths)
     lo, hi = [int(x) for x in a.seeds.split(":")]
     seeds = [s for s in range(lo, hi) if s != int(cfg["official_seed"])][a.shard::a.n_shards]
     seeds = [s for s in seeds if not (paths.scene_dir(s) / "verify.json").exists()]
@@ -75,7 +86,7 @@ def cmd_make(a, cfg, paths):
 
 
 def cmd_official(a, cfg, paths):
-    require(cfg, "task", "official_seed", "gpu_type"); assert_gpu(cfg)
+    require(cfg, "task", "official_seed", "gpu_type"); assert_gpu(cfg); require_stage0(cfg, paths)
     from .sim import Sim
     s = int(cfg["official_seed"])
     src = paths.task_dir(cfg["task"]) / "environment" / "instance.json"
