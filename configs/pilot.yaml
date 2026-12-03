@@ -6,7 +6,7 @@ efe_commit: 3407d5f7
 image: ghcr.io/mll-lab-nu/efe:robotwin-0.1.2
 task: put_bottles_dustbin  # chosen by hand 2026-12-02: the pick rule selects no task (see 03_PREREGISTRATION.md change log)
 official_seed: 28831       # from tasks/robotwin-2/robotwin_2_0_put_bottles_dustbin-privileged/environment/instance.json
-gpu_type: null             # spec: set in Stage 0, never mixed; every sim job asserts it
+gpu_type: NVIDIA A100-SXM4-80GB             # spec: set in Stage 0, never mixed; every sim job asserts it
 
 paths:
   # Large artifacts go to a scratch workspace (ws_allocate branchrank 30), never /work or $HOME.
