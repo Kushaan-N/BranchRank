@@ -233,15 +233,19 @@ def cmd_joint_range(a, cfg, paths):
     sim = _sim(cfg, paths, split["explore"][0])
     cmds = np.concatenate([sim.rows_to_cmd14(np.load(paths.scene_dir(s) / "oracle.npz")["actions"])
                            for s in split["explore"]])
+    arm = [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12]
+    # The planner sometimes commands a revolute joint one full turn away (seed 5: 6.44 rad == 0.16 rad). Those are the
+    # same pose, so wrap arm angles into (-pi, pi] before taking the range; the recorded rows are left untouched.
+    cmds[:, arm] = (cmds[:, arm] + np.pi) % (2 * np.pi) - np.pi
     p_lo, p_hi = [float(x) for x in cfg["collect"]["joint_range_percentiles"]]
     lo, hi = np.percentile(cmds, p_lo, axis=0), np.percentile(cmds, p_hi, axis=0)   # robust to 2*pi wraps
     w = float(cfg["collect"]["joint_range_widen"]) * (hi - lo)
     lo, hi = lo - w, hi + w
-    lim = sim.arm_limits(); arm = [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12]
+    lim = sim.arm_limits()
     lo[arm] = np.maximum(lo[arm], lim[:, 0]); hi[arm] = np.minimum(hi[arm], lim[:, 1])
     lo[[6, 13]], hi[[6, 13]] = 0.0, 1.0
     write_json(paths.data / "joint_range.json", {"lo": lo, "hi": hi, "source": "explore oracles",
-                                                 "percentiles": [p_lo, p_hi],
+                                                 "percentiles": [p_lo, p_hi], "arm_angles_wrapped": True,
                                                  "widen": cfg["collect"]["joint_range_widen"], **base_meta(cfg)})
     print(json.dumps({"lo": lo.round(3).tolist(), "hi": hi.round(3).tolist()}))
 
@@ -259,6 +263,12 @@ def random_walk_chunk(rng, start: np.ndarray, lo: np.ndarray, hi: np.ndarray, cc
     dt, wp = float(cc["chunk_dt"]), float(cc["random_waypoint_seconds"])
     n_rows, per_wp = int(round(seconds / dt)), max(1, int(round(wp / dt)))
     span = hi - lo
+    # joint targets are absolute: if the start angle sits a full turn away from the (wrapped) range, move the range to
+    # the start's branch instead of clipping, which would command a full-turn swing
+    arm = [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12]
+    lo, hi = lo.copy(), hi.copy()
+    k = np.round((start[arm] - (lo[arm] + hi[arm]) / 2) / (2 * np.pi))
+    lo[arm] += 2 * np.pi * k; hi[arm] += 2 * np.pi * k
     q, rows = start.copy(), []
     q[[6, 13]] = np.round(np.clip(q[[6, 13]], 0, 1))
     while len(rows) < n_rows:
