@@ -5,9 +5,10 @@
 #   sbatch -J wmx-convert --array=0-7%4 scripts/sim.sbatch wmx.convert --source random --shard %a --n-shards %n
 # Pin ONE GPU type for the whole pilot (spec rule 5): set --constraint to the type recorded as gpu_type.
 #SBATCH --job-name=wmx-sim
-#SBATCH --partition=gpu
+#SBATCH --partition=gpu-highvram,gpu-preempt-highvram
+#SBATCH --requeue
 #SBATCH --gres=gpu:1
-#SBATCH --constraint=a100
+#SBATCH --constraint=a100   # Unity A100s: gpu-highvram, gpu-preempt-highvram (not the gpu partition); avoid L40S (EFE: 4 RoboTwin scenes fail to rebuild there)
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=24G
 #SBATCH --time=04:00:00
